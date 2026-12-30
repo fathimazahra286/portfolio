@@ -82,7 +82,7 @@ b.onclick=()=>set(!bar.classList.contains('open'));
 $('#menu').addEventListener('click',e=>{if(e.target.closest('a'))set(false)});
 document.addEventListener('click',e=>{if(!bar.contains(e.target))set(false)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&bar.classList.contains('open')){set(false);b.focus()}})}
-const ch=$$('#chap a').map(a=>({id:a.hash.slice(1),n:a.textContent})),GR={leadership:'experience',ai:'research',voices:'about'},secs=$$('main>section:not(#contact)');
+const ch=$$('#chap a').map(a=>({id:a.hash.slice(1),n:a.textContent})),GR={leadership:'experience',ai:'research'},secs=$$('main>section:not(#contact)');
 const open=id=>{const k=ch.findIndex(c=>c.id===id);secs.forEach(x=>x.classList.toggle('off',(GR[x.id]||x.id)!==id));$$('#chap a,#menu a').forEach(a=>a.hash==='#'+id?a.setAttribute('aria-current','true'):a.removeAttribute('aria-current'));const n=ch[(k+1)%ch.length],a=$('#next a');a.hash=n.id;a.textContent=k===ch.length-1?'Back to About me':'Next: '+n.n;$('#next').hidden=false;dispatchEvent(new Event('scroll'))};
 const visit=(hash,jump)=>{const t=hash.length>1&&document.getElementById(hash.slice(1)),x=t&&t.closest('section');if(!t)return false;let to=t;if(x&&x.id!=='contact'){const id=GR[x.id]||x.id;open(id);/*full-cert*/}scrollTo({top:to.getBoundingClientRect().top+scrollY-($('#bar').offsetHeight||62),behavior:jump||calm?'instant':'smooth'});return true};
 open('about');
@@ -135,7 +135,7 @@ if(!calm){
     ['pointerdown','keydown','input','wheel'].forEach(n=>el.addEventListener(n,e=>{if(e.isTrusted&&(n!=='wheel'||Math.abs(e.deltaX)>Math.abs(e.deltaY)))wait()},{passive:true}));
     el.addEventListener('pointerenter',e=>hover=e.pointerType==='mouse');el.addEventListener('pointerleave',()=>hover=false);
     el.querySelectorAll('[aria-live]').forEach(x=>{const v=x.getAttribute('aria-live');T.push(()=>x.setAttribute('aria-live',on?'off':v))});
-    setInterval(()=>{if(on&&seen&&(!hover||tour)&&!document.hidden&&Date.now()>rest&&!el.querySelector(':focus-visible')&&!$('#lb').open)step()},ms)};
+    setInterval(()=>{if(on&&seen&&!hover&&!tour&&!document.hidden&&Date.now()>rest&&!el.querySelector(':focus-visible')&&!$('#lb').open)step()},ms)};
   const slide=(r,d)=>{const end=r.scrollLeft+r.clientWidth>=r.scrollWidth-8;if(r.scrollWidth-r.clientWidth>8)r.scrollTo({left:end?0:r.scrollLeft+d(),behavior:'smooth'})};
 
   auto($('#trip'),4200,()=>{const i=(cur+1)%STOPS.length,u=$('#stops'),b=u.children[i];go(i);u.scrollTo({left:b.offsetLeft-(u.clientWidth-b.offsetWidth)/2,behavior:'smooth'})});
@@ -159,15 +159,41 @@ if(!calm){
   const pb=document.createElement('button');pb.type='button';pb.id='pause';document.body.append(pb);
   const say=()=>{pb.dataset.m=tour?'tour':on?'pause':'play';pb.textContent=tour?'Stop tour':on?'Pause':'Play';pb.setAttribute('aria-label',tour?'Stop tour':on?'Pause all movement':'Play movement')};
   const set=v=>{on=v;document.documentElement.classList.toggle('still',!v);T.forEach(f=>f());const z=$('#ring .pz');if((z.textContent==='Pause')!==v)z.click();say()};
-  const stop=()=>{if(tour){tour=0;say()}};
+  const stop=()=>{if(tour){tour=0;say();if($('#lb').open)$('#lb').close()}};
   pb.onclick=()=>tour?stop():set(!on);
 
-  // guided tour: opens each chapter and scrolls through it slowly
-  const nap=(ms,id)=>new Promise(r=>{const t0=Date.now(),f=()=>tour!==id||Date.now()-t0>ms?r():setTimeout(f,60);f()});
-  const glide=id=>new Promise(r=>{let y=scrollY,l=performance.now();const f=t=>{if(tour!==id)return r();const end=$('#next').getBoundingClientRect().bottom+scrollY-innerHeight;y=Math.min(end,y+Math.max(0,Math.min(60,t-l))*innerHeight*.00026);l=t;if(y>scrollY)scrollTo({top:y,behavior:'instant'});if(y>=end-1)r();else requestAnimationFrame(f)};requestAnimationFrame(f)});
-  const start=async()=>{if(!on)set(true);const id=tour=Date.now();say();
-    for(const c of ch){visit('#'+c.id);await nap(2800,id);if(tour!==id)return;await glide(id);await nap(1500,id);if(tour!==id)return}
-    visit('#contact');stop()};
+  // guided tour: a slide show that taps every card, tab and arrow for the viewer
+  const dot=document.createElement('i');dot.id='tap';dot.setAttribute('aria-hidden','true');document.body.append(dot);
+  const start=async()=>{if(!on)set(true);const id=tour=Date.now(),END={};say();
+    const ok=()=>{if(tour!==id)throw END};
+    const nap=async ms=>{for(let l=Date.now();ms>0;){await new Promise(r=>setTimeout(r,50));ok();const n=Date.now();if(!document.hidden)ms-=n-l;l=n}};
+    const bar=()=>($('#bar').offsetHeight||62)+8,most=()=>document.documentElement.scrollHeight-innerHeight;
+    const ride=(to,ms)=>new Promise((r,x)=>{const a=scrollY,t0=performance.now();to=Math.max(0,Math.min(to,most()));if(Math.abs(to-a)<4)return r();const f=t=>{if(tour!==id)return x(END);const k=Math.min(1,Math.max(0,(t-t0)/ms));scrollTo({top:a+(to-a)*(k<.5?2*k*k:1-2*(1-k)*(1-k)),behavior:'instant'});k<1?requestAnimationFrame(f):r()};requestAnimationFrame(f)});
+    const top=e=>e.getBoundingClientRect().top+scrollY;
+    const spot=e=>ride(top(e)-bar(),800);
+    const see=async e=>{const b=e.getBoundingClientRect();if(b.top<bar()||b.bottom>innerHeight-12)await ride(b.top+scrollY-innerHeight*.55,600)};
+    const read=e=>{const to=top(e)+e.offsetHeight-innerHeight+20,d=to-scrollY;return d>20?ride(to,Math.max(1400,d/innerHeight*4200)):nap(600)};
+    const point=e=>{const b=e.getBoundingClientRect();dot.style.left=Math.max(20,Math.min(innerWidth-20,b.left+b.width/2))+'px';dot.style.top=b.top+b.height/2+'px';dot.classList.remove('go');void dot.offsetWidth;dot.classList.add('go')};
+    const tap=async(e,ms)=>{if(!e||!e.offsetWidth)return;point(e);await nap(420);e.click();await nap(ms)};
+    const S={
+      about:async()=>{await nap(1400);for(const t of tabs.slice(1))await tap(t,2600)},
+      experience:async()=>{await nap(1200);await read($('#experience'));await nap(700);await spot($('#leadership'));await nap(1800)},
+      education:async()=>{const u=$('.top3');await nap(1800);if(u.scrollWidth-u.clientWidth>8)for(let i=1;i<u.children.length;i++){slide(u,()=>u.firstElementChild.offsetWidth+12);await nap(1700)}await read($('#education'));await nap(900)},
+      teaching:async()=>{await nap(1600);for(const g of $$('#mg button').slice(1)){await tap(g,1900);await tap($('#mx'),1900)}},
+      research:async()=>{await nap(1200);await read($('#research'));await nap(600);await spot($('.dial'));await nap(900);for(let i=0;i<4;i++){dial.value=i;level();await nap(1900)}
+        const b=$('ul.ai+button');if(b){await see(b);await tap(b,700);await read($('ul.ai'));await nap(900);b.click()}},
+      certificates:async()=>{await nap(1500);const n=$$('#ring .rg button')[2];for(let i=0;i<3;i++)await tap(n,1500);
+        const b=$('#allc');await see(b);await tap(b,500);await spot($('#find'));await nap(900);for(const k of $$('#kind button').slice(1))await tap(k,1600);b.click()},
+      voices:async()=>{car.scrollTo({left:0,behavior:'smooth'});await nap(2600);for(let i=0;i<4;i++)await tap($('#vn'),3400)},
+      gallery:async()=>{for(const [k,b] of $$('#gk button').entries()){if(k)await tap(b,1300);else{b.click();await nap(1300)}
+        const r=$$('#gallery .ph')[k];await tap(r.children[k?0:2],2300);$('#lb').close();await nap(500);
+        for(let i=0;i<3;i++){slide(r,()=>r.clientWidth*.8);await nap(1700)}}}};
+    try{
+      if(innerWidth>820)await ride(0,500);else await spot($('#trip'));
+      await nap(500);for(const [i,b] of $$('#stops button').entries()){go(i);const u=$('#stops');u.scrollTo({left:b.offsetLeft-(u.clientWidth-b.offsetWidth)/2,behavior:'smooth'});await nap(1900)}
+      for(const c of ch){await spot($('#chap'));await nap(350);const a=$(`#chap a[href="#${c.id}"]`);await see(a);point(a);await nap(420);open(c.id);await nap(450);await spot($('#'+c.id));await S[c.id]()}
+      await spot($('#contact'));await nap(600);
+    }catch(e){if(e!==END)throw e}finally{dot.classList.remove('go');if(tour===id)stop()}};
   const tb=document.createElement('button');tb.type='button';tb.className='btn';tb.id='tour';tb.textContent='Play the tour';tb.onclick=start;
   const cta=$('.hero .cta');cta.firstElementChild.classList.add('o');cta.prepend(tb);
   ['wheel','touchstart','pointerdown'].forEach(n=>addEventListener(n,e=>{if(!pb.contains(e.target)&&!tb.contains(e.target))stop()},{passive:true}));
